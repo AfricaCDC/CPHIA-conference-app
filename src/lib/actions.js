@@ -26,6 +26,17 @@ export function buildActions({ registration, logistics, updates = 0, chats = 0 }
     })
   }
 
+  // Once the organisers release certificates, it stays here so it is easy to find again.
+  if (registration?.certificate?.available) {
+    add({
+      key: 'certificate',
+      module: 'general',
+      screen: 'certificate',
+      title: `Your ${(registration.certificate.label || 'certificate of attendance').toLowerCase()} is ready`,
+      detail: 'Open it in English, French, Portuguese, Arabic or Swahili',
+    })
+  }
+
   // After the event: an invitation, not a chore. It leaves the list once they are on the wall.
   if (registration?.wall?.can_join && !registration.wall.joined) {
     add({
