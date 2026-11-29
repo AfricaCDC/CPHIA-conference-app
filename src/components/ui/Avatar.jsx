@@ -24,9 +24,11 @@ export default function Avatar({ name, photoUrl, size = 'md', shape = 'circle', 
   const radius = shape === 'square' ? 'rounded-xl' : 'rounded-full'
 
   return (
-    <span className={`grid shrink-0 place-items-center overflow-hidden bg-teal font-black text-ink ${radius} ${SIZES[size]} ${className}`}>
+    // The photo is pinned to the frame's edges so it always fills it, and is cropped from the top
+    // so heads are not cut. The teal background is only for initials, never behind a photo.
+    <span className={`relative grid shrink-0 place-items-center overflow-hidden font-black text-ink ${showPhoto ? 'bg-mint-soft' : 'bg-teal'} ${radius} ${SIZES[size]} ${className}`}>
       {showPhoto ? (
-        <img src={photoUrl} alt="" className="size-full object-cover" onError={() => setFailed(true)} loading="lazy" />
+        <img src={photoUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-top" onError={() => setFailed(true)} loading="lazy" />
       ) : (
         <span aria-hidden="true">{initials(name) || '?'}</span>
       )}
