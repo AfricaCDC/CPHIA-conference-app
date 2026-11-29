@@ -1,6 +1,7 @@
-import { Bell, Bus, CalendarDays, Building2, IdCard, Lock, MapPin, Megaphone, MessageCircle, Mic2, Pill, Plane, BedDouble, Users, Wallet, FileText, ScrollText, ListChecks, LayoutGrid } from 'lucide-react'
+import { Bell, Star, Bus, CalendarDays, Building2, IdCard, Lock, MapPin, Megaphone, MessageCircle, Mic2, Pill, Plane, BedDouble, Users, Wallet, FileText, ScrollText, ListChecks, LayoutGrid } from 'lucide-react'
 import { openExternal, SCHEDULE_EXTERNAL_URL } from '../lib/openExternal'
 import { useAppStore } from '../store/appStore'
+import { useBrandStore } from '../store/brandStore'
 
 // Every section of the app. Public ones open for everyone; the others ask for sign-in first.
 export const SECTIONS = [
@@ -23,6 +24,8 @@ export const SECTIONS = [
   { screen: 'journey', label: 'My journey', icon: ListChecks, personal: true },
 ]
 
+const WALL_SECTION = { screen: 'wall', label: 'CPHIA wall', icon: Star, personal: true }
+
 /** The sections as a grid of up to three rows of four. Personal ones show a lock for guests and a bell when they need action. */
 // The sections that get their own tile. Everything else opens from All, and All carries their bells.
 // Venue stays on Programme + More; Visa is promoted here so delegates can open protocol support quickly.
@@ -30,7 +33,10 @@ const VISIBLE = ['accommodation', 'programme', 'speakers', 'visa', 'announcement
 
 export default function ExploreGrid({ signedIn, counts = {} }) {
   const navigateTo = useAppStore((state) => state.navigateTo)
+  // After the conference the badge has no use, so its tile becomes the wall of people who attended.
+  const closed = useBrandStore((state) => state.closed)
   const tiles = SECTIONS.filter((section) => VISIBLE.includes(section.screen))
+    .map((section) => (closed && section.screen === 'badge' ? WALL_SECTION : section))
   const hiddenDue = Object.entries(counts).filter(([screen]) => !VISIBLE.includes(screen)).reduce((sum, [, n]) => sum + n, 0)
 
   return (

@@ -120,10 +120,11 @@ export default function MoreScreen() {
 
         <span className="lab">Sections</span>
         <div className="grid grid-cols-3 gap-2">
-          {SECTIONS.map(([screen, label]) => (
-            <button key={screen} type="button" className="tile" onClick={() => navigateTo(screen)}>{label}</button>
+          {/* After the conference the wall takes the badge's place. */}
+          {SECTIONS.map(([screen, label]) => (registration?.wall?.open && screen === 'badge'
+            ? <button key="wall" type="button" className="tile" onClick={() => navigateTo('wall')}>CPHIA wall</button>
+            : <button key={screen} type="button" className="tile" onClick={() => navigateTo(screen)}>{label}</button>
           ))}
-          {registration?.wall?.open && <button type="button" className="tile" onClick={() => navigateTo('wall')}>CPHIA wall</button>}
         </div>
 
         <span className="lab">Appearance</span>

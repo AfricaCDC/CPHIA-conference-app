@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, MessageCircle, Search } from 'lucide-react'
+import { Bell, ChevronRight, MessageCircle, Search, Star } from 'lucide-react'
 import Avatar from '../../components/ui/Avatar'
 import BadgeQr from '../../components/BadgeQr'
 import PushCard from '../../components/PushCard'
@@ -12,6 +12,7 @@ import HomeHeader, { HeaderButton } from '../../components/HomeHeader'
 import { useActionCenter, useProgramme } from '../../lib/useParticipant'
 import { useAppStore } from '../../store/appStore'
 import { useAttendingNudgeStore } from '../../store/attendingNudgeStore'
+import { useBrandStore } from '../../store/brandStore'
 import { useSessionStore } from '../../store/sessionStore'
 
 /** The signed-in home: the same header and explore grid as guests, plus the badge, what needs the delegate, and the next session. */
@@ -25,6 +26,9 @@ export default function HomeScreen() {
   const actionCount = items.length + (attendingNudge ? 1 : 0)
   const today = new Date().toISOString().slice(0, 10)
   const next = sessions.filter((s) => schedule.includes(s.id) && s.date >= today)[0] ?? null
+  // Once the conference is over the badge card gives way to the wall of people who attended.
+  const closed = useBrandStore((state) => state.closed)
+  const showWall = Boolean(registration?.wall?.open || (closed && registration))
   const category = [registration?.category_name, registration?.journey?.title].filter(Boolean).join(' · ')
 
   return (
@@ -49,7 +53,19 @@ export default function HomeScreen() {
           </div>
         </div>
 
-        {registration?.badge_qr_payload && (
+        {showWall && (
+          <button type="button" onClick={() => navigateTo('wall')} data-tour="badge-card" className="lift flex items-center gap-4 rounded-2xl bg-white p-4 text-left">
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/25 text-tertiary"><Star size={26} aria-hidden="true" /></span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-tertiary">CPHIA 2026 wall</span>
+              <span className="truncate text-[16px] font-extrabold">{registration?.wall?.joined ? 'You are on the wall' : 'Add yourself to the wall'}</span>
+              <span className="text-[12px] text-muted">See who attended the conference</span>
+            </span>
+            <ChevronRight size={18} className="shrink-0 opacity-60" aria-hidden="true" />
+          </button>
+        )}
+
+        {!showWall && registration?.badge_qr_payload && (
           <button type="button" onClick={() => navigateTo('badge')} data-tour="badge-card" className="lift flex items-center gap-4 rounded-2xl bg-white p-4 text-left">
             <BadgeQr value={registration.badge_qr_payload} size={56} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
