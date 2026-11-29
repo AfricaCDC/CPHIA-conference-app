@@ -121,6 +121,7 @@ export default function WallScreen() {
                   <div key={person.public_id} className={`flex flex-col items-center gap-1.5 rounded-[14px] border bg-white px-2.5 py-3 text-center ${person.is_self ? 'border-teal-dark' : 'border-line'}`}>
                     <Avatar name={person.name} photoUrl={person.photo_url} size="lg" />
                     <span className="t text-sm leading-tight">{person.name}{person.is_self ? ' (you)' : ''}</span>
+                    {person.badge_type && <span className="text-[11px] font-bold uppercase tracking-wide text-tertiary">{person.badge_type}</span>}
                     {person.organization && <span className="s line-clamp-2">{person.organization}</span>}
                     {person.country && <span className="pill">{person.country}</span>}
                   </div>
