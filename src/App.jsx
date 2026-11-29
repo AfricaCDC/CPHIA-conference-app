@@ -25,6 +25,7 @@ import Toast from './components/ui/Toast'
 import ErrorBoundary from './components/ui/ErrorBoundary'
 import ErrorNotice from './components/ui/ErrorNotice'
 import OfflineBanner from './components/ui/OfflineBanner'
+import ClosedBanner from './components/ui/ClosedBanner'
 import QuickTour from './components/QuickTour'
 import DocumentViewer from './components/DocumentViewer'
 import PhotoRefreshDialog from './components/PhotoRefreshDialog'
@@ -124,6 +125,7 @@ function AppShell({ children, tour = false }) {
       <div className="app-root" ref={scrollRef}>
         <PullToRefresh scrollRef={scrollRef} />
         <OfflineBanner />
+        <ClosedBanner />
         <ErrorNotice />
         {children}
         <PhotoRefreshDialog />
@@ -166,6 +168,7 @@ function useBrandSync() {
         startDate: data?.start_date ?? null,
         endDate: data?.end_date ?? null,
         signInDefault: data?.participant_sign_in_default,
+        closed: data?.closed === true || data?.status === 'completed',
       }))
       .catch(() => {})
   }, [slug, setBrand])

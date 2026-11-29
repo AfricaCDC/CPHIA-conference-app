@@ -58,7 +58,10 @@ export const useBrandStore = create(
       endDate: null,
       // Which sign-in option opens first: "password" (default) or "email_code". Set per event by the admins.
       signInDefault: 'password',
-      setBrand: ({ theme, logoUrl, maps, startDate, endDate, signInDefault }) => set((state) => ({
+      // The conference is over: show the closed banner and drop the register links.
+      closed: false,
+      setBrand: ({ theme, logoUrl, maps, startDate, endDate, signInDefault, closed }) => set((state) => ({
+        closed: typeof closed === 'boolean' ? closed : state.closed ?? false,
         theme: { ...DEFAULT_THEME, ...(theme ?? {}) },
         logoUrl: logoUrl ?? null,
         signInDefault: signInDefault === 'email_code' || signInDefault === 'password' ? signInDefault : state.signInDefault ?? 'password',
@@ -77,7 +80,8 @@ export const useBrandStore = create(
     {
       name: 'cphia-pwa-brand',
       // Do not persist map API keys on device storage.
-      partialize: ({ theme, logoUrl, styleMode, maps, startDate, endDate, signInDefault }) => ({
+      partialize: ({ theme, logoUrl, styleMode, maps, startDate, endDate, signInDefault, closed }) => ({
+        closed,
         theme,
         logoUrl,
         styleMode,

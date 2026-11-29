@@ -140,6 +140,7 @@ function SetPasswordLink({ email, heading, lead }) {
 export default function SignInScreen() {
   const signIn = useSessionStore((state) => state.signIn)
   const eventDefault = useBrandStore((state) => state.signInDefault)
+  const closed = useBrandStore((state) => state.closed)
   /** Null follows the event setting; a value is the person's own choice on this screen. */
   const [chosenMethod, setChosenMethod] = useState(null)
   const method = chosenMethod ?? (eventDefault === 'email_code' ? 'code' : 'password')
@@ -310,10 +311,12 @@ export default function SignInScreen() {
           />
         )}
       </Card>
-        <p className="pt-2 text-center text-[13px] text-muted">
-          Not registered yet?{' '}
-          <a href={REGISTRATION_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-tertiary underline">Register for CPHIA 2026</a>
-        </p>
+        {closed ? null : (
+          <p className="pt-2 text-center text-[13px] text-muted">
+            Not registered yet?{' '}
+            <a href={REGISTRATION_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-tertiary underline">Register for CPHIA 2026</a>
+          </p>
+        )}
       </Body>
     </>
   )
