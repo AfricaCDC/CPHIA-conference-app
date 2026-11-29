@@ -230,7 +230,7 @@ export default function SessionScreen({ params }) {
               )}
 
               {session.programme_type === 'side_event' && session.organizer_name ? (
-                <Card className="card">
+                  <Card className="card">
                   <span className="s">Organised by</span>
                   <span className="t">{session.organizer_name}</span>
                 </Card>

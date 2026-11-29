@@ -61,8 +61,8 @@ function nearestStop(routes, here) {
   let best = null
   for (const entry of waitStops(routes)) {
     const { route, stop } = entry
-    if (stop.lat == null || stop.lng == null) continue
-    const distance = metresBetween(here, stop)
+      if (stop.lat == null || stop.lng == null) continue
+      const distance = metresBetween(here, stop)
     if (!best || distance < best.distance) best = { route, stop, distance, kind: entry.kind }
   }
   return best
