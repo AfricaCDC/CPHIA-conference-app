@@ -1,19 +1,10 @@
 import { IonTabBar, IonTabButton } from '@ionic/react'
-import { BedDouble, Bus, CalendarDays, Home, ListChecks, LogIn, Map, Megaphone, MoreHorizontal, ScanLine, UserSearch, Users } from 'lucide-react'
+import { Bus, CalendarDays, Home, ListChecks, LogIn, Map, Megaphone, MoreHorizontal, ScanLine, UserSearch, Users } from 'lucide-react'
 import { useDesk, useRoles } from '../../lib/roles'
 import { useAppStore } from '../../store/appStore'
-import { SESSION_TOKEN_BACKUP_KEY, useSessionStore } from '../../store/sessionStore'
+import { useSessionStore } from '../../store/sessionStore'
 
-function hasBackupToken() {
-  try {
-    const value = localStorage.getItem(SESSION_TOKEN_BACKUP_KEY)
-    return Boolean(value && value.trim())
-  } catch {
-    return false
-  }
-}
-
-const DESK_TAB_ICONS = { queue: ListChecks, map: Map, bus: Bus, bed: BedDouble }
+const DESK_TAB_ICONS = { queue: ListChecks, map: Map, bus: Bus }
 
 // The wireframe's participant tabs.
 const PARTICIPANT_TABS = [
@@ -59,8 +50,7 @@ export default function BottomNav() {
   const desk = useDesk()
   const mode = useAppStore((state) => state.mode)
   const staffSide = STAFF_SCREENS.includes(screen) || !roles.isParticipant || (roles.isStaff && mode === 'staff')
-  // Keep signed-in tabs during the first paint before zustand rehydrates (avoids guest→participant flash on reload).
-  const signedIn = useSessionStore((state) => Boolean(state.token)) || hasBackupToken()
+  const signedIn = useSessionStore((state) => Boolean(state.token))
   const tabs = !signedIn ? GUEST_TABS : staffSide ? staffTabs(desk) : PARTICIPANT_TABS
   const current = PARENT_TAB[screen] ?? screen
 
@@ -73,7 +63,7 @@ export default function BottomNav() {
       event.preventDefault()
       switchTab(button.dataset.tab)
     }}>
-    <IonTabBar aria-label="Main" className="app-tabbar">
+    <IonTabBar aria-label="Main" className="app-tabbar absolute inset-x-0 bottom-0 z-20">
       {tabs.map(({ screen: tab, label, icon: Icon }) => {
         const isActive = current === tab
         return (

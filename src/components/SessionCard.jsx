@@ -1,6 +1,5 @@
 import Avatar from './ui/Avatar'
 import { Bookmark, BookmarkCheck } from 'lucide-react'
-import { sessionTimeStatus } from '../lib/programmeTime'
 import { useAppStore } from '../store/appStore'
 
 // Colour of the session's type, from the event theme.
@@ -36,29 +35,25 @@ export const roomOf = (session) => {
     || [session.hall?.name, session.venue?.name].filter(Boolean).join(' · ')
 }
 
-/** Speakers / presenters to preview on a list row (edit-modal / pivot order). */
-export function previewSpeakers(session, limit = 8) {
-  const preferred = session.session_people?.length
-    ? session.session_people
-    : (session.session_speakers?.length
-      ? [...(session.moderators ?? []), ...session.session_speakers]
-      : (session.presenters?.length ? session.presenters : session.speakers))
+/** Speakers / presenters to preview on a list row. */
+export function previewSpeakers(session, limit = 3) {
+  const preferred = session.session_speakers?.length
+    ? session.session_speakers
+    : (session.presenters?.length ? session.presenters : session.speakers)
   return (preferred ?? []).slice(0, limit)
 }
 
 /**
  * A programme row: time, coloured type bar, title, room, speaker faces, and a save icon.
  */
-export default function SessionCard({ session, now = new Date() }) {
+export default function SessionCard({ session }) {
   const navigateTo = useAppStore((state) => state.navigateTo)
   const saved = useAppStore((state) => state.schedule.includes(session.id))
   const toggleSession = useAppStore((state) => state.toggleSession)
   const showToast = useAppStore((state) => state.showToast)
   const [bar, text] = TYPE_COLOUR[session.programme_type] ?? TYPE_COLOUR.session
-  const timing = sessionTimeStatus(session, now)
   const faces = previewSpeakers(session)
-  const peopleCount = session.session_people?.length
-    || (session.session_speakers?.length || 0) + (session.moderators?.length || 0)
+  const peopleCount = session.session_speakers?.length
     || session.presenters?.length
     || session.speakers?.length
     || 0
@@ -94,11 +89,9 @@ export default function SessionCard({ session, now = new Date() }) {
         <span className="text-xs tabular-nums text-muted">{hhmm(session.end_time)}</span>
       </div>
       <span className="w-1 shrink-0 rounded-full" style={{ background: bar }} aria-hidden="true" />
-      <div className={`flex min-w-0 flex-1 flex-col gap-1 ${timing === 'finished' ? 'opacity-70' : ''}`}>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-[11px] font-extrabold uppercase tracking-[.6px]" style={{ color: text }}>
-          {typeLabel(session)}
-          {timing === 'ongoing' ? ' · Now' : streamOf(session) ? ' · Stream' : ''}
-          {timing === 'finished' ? ' · Finished' : ''}
+          {typeLabel(session)}{streamOf(session) ? ' · Live' : ''}
           {session.sub_sessions?.length ? ` · ${session.sub_sessions.length} parts` : ''}
         </span>
         <span className="text-[15px] font-semibold leading-snug text-ink/80">{session.title}</span>
