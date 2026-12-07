@@ -1,16 +1,25 @@
-import Card from '../../components/ui/Card'
+import Card, { CardButton } from '../../components/ui/Card'
+import DeskSwitcher from '../../components/ui/DeskSwitcher'
 import ListRow from '../../components/ui/ListRow'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Megaphone, Smartphone, Sparkles, UserRound } from 'lucide-react'
 import ScreenHeader, { Body } from '../../components/ui/ScreenHeader'
+import StaffHeaderActions from '../../components/ui/StaffHeaderActions'
 import { deskInfo } from '../../lib/desks'
+import { attendingCopy } from '../../lib/attendingPhase'
 import { signOutEverywhere } from '../MoreScreen'
 import { useDesk, useRoles } from '../../lib/roles'
 import { useAppStore } from '../../store/appStore'
+import { useBrandStore } from '../../store/brandStore'
 import { useSessionStore } from '../../store/sessionStore'
 
-function Row({ title, subtitle, onClick }) {
+function Row({ icon: Icon, title, subtitle, onClick }) {
   return (
     <ListRow onClick={onClick}>
+      {Icon && (
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-mint-soft text-ink">
+          <Icon size={18} aria-hidden="true" />
+        </span>
+      )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="t">{title}</span>
         {subtitle && <span className="s">{subtitle}</span>}
@@ -18,12 +27,6 @@ function Row({ title, subtitle, onClick }) {
       <ChevronRight size={16} className="text-muted" aria-hidden="true" />
     </ListRow>
   )
-}
-
-function deskOptionLabel(entry) {
-  const info = deskInfo(entry.key)
-  const title = info.kicker || entry.label
-  return entry.own ? `${title} · your role` : title
 }
 
 /** Staff settings: switch desk (admins see every wireframe role), profile, sign out. */
@@ -34,31 +37,30 @@ export default function StaffMoreScreen() {
   const setDeskKey = useSessionStore((state) => state.setDeskKey)
   const navigateTo = useAppStore((state) => state.navigateTo)
   const switchTab = useAppStore((state) => state.switchTab)
+  const startDate = useBrandStore((state) => state.startDate)
+  const endDate = useBrandStore((state) => state.endDate)
+  const attending = attendingCopy(startDate, endDate)
 
-  function changeDesk(event) {
-    const key = event.target.value
+  function changeDesk(key) {
     setDeskKey(key)
     switchTab('shome')
   }
 
   return (
     <>
-      <ScreenHeader kicker="More" title="Staff settings" tone="teal" />
+      <ScreenHeader kicker="More" title="Staff settings" tone="teal" right={<StaffHeaderActions find={false} />} />
       <Body>
         <Card className="card">
           {roles.canSwitchDesks ? (
             <>
-              <label className="lab" htmlFor="staff-desk">My desk</label>
-              <select
+              <DeskSwitcher
                 id="staff-desk"
-                className="mt-1 w-full rounded-[10px] border border-line bg-white px-3 py-2.5 text-sm font-bold text-ink"
+                label="My desk"
+                labelTone="muted"
+                desks={roles.desks}
                 value={desk?.key ?? ''}
                 onChange={changeDesk}
-              >
-                {roles.desks.map((entry) => (
-                  <option key={entry.key} value={entry.key}>{deskOptionLabel(entry)}</option>
-                ))}
-              </select>
+              />
               <span className="s mt-2">
                 {roles.desks.every((entry) => entry.own)
                   ? 'Switch between the staff desks assigned to you under Admin users.'
@@ -76,10 +78,22 @@ export default function StaffMoreScreen() {
           )}
         </Card>
         <Card className="card gap-0">
-          <Row title="Announcements" subtitle="Transport, programme, registration" onClick={() => navigateTo('announcements')} />
-          <Row title="My profile" subtitle={user?.email} onClick={() => navigateTo('profile')} />
-          {roles.isParticipant && <Row title="Open the delegate app" subtitle="Badge, programme, transport, connect" onClick={() => { useAppStore.getState().setMode('delegate'); switchTab('home') }} />}
+          <Row icon={Megaphone} title="Announcements" subtitle="Transport, programme, registration" onClick={() => navigateTo('announcements')} />
+          <Row icon={Sparkles} title={attending.title} subtitle={attending.actionSubtitle} onClick={() => navigateTo('attending')} />
+          <Row icon={UserRound} title="My profile" subtitle={user?.email} onClick={() => navigateTo('profile')} />
         </Card>
+        {roles.isParticipant && (
+          <CardButton className="gate row text-left" onClick={() => { useAppStore.getState().setMode('delegate'); switchTab('home') }}>
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15">
+              <Smartphone size={20} aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+              <span className="t">Open the delegate app</span>
+              <span className="s">Badge, programme, transport, connect</span>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </CardButton>
+        )}
         <button type="button" className="btn o" onClick={signOutEverywhere}>Sign out</button>
       </Body>
     </>

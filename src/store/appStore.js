@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { openExternal, SCHEDULE_EXTERNAL_URL } from '../lib/openExternal'
 import { homeScreenFor } from '../lib/roles'
 import { useSessionStore } from './sessionStore'
 
@@ -11,6 +12,9 @@ const home = () => {
 // Push notifications open /?screen=<name>; a few names are aliases for a tab inside a screen.
 const SCREEN_ALIASES = {
   chats: ['messages', { tab: 'chats' }],
+  desks: ['messages', { tab: 'desks', desk: 'travel' }],
+  protocol: ['messages', { tab: 'desks', desk: 'protocol' }],
+  'visa-support': ['messages', { tab: 'desks', desk: 'protocol' }],
   'staff-dashboard': ['shome', {}],
   'staff-scan': ['sscan', {}],
 }
@@ -32,19 +36,25 @@ export const useAppStore = create(
       setMode: (mode) => set({ mode }),
       navigateTo: (target, targetParams = {}) => {
         const { screen, params } = resolveScreen(target, targetParams)
+        // Pharmacy tile uses screen key "schedule" → Teninete in the browser (Explore / More).
+        if (screen === 'schedule') {
+          openExternal(SCHEDULE_EXTERNAL_URL)
+          return
+        }
         const { screen: current, params: currentParams, history } = get()
         if (screen === current && JSON.stringify(params) === JSON.stringify(currentParams)) return
         set({ screen, params, history: [...history, { screen: current, params: currentParams }] })
-        window.scrollTo(0, 0)
+        document.querySelector('.app-root')?.scrollTo(0, 0)
       },
       goBack: () => {
         const { history } = get()
         const previous = history.at(-1) ?? { screen: home(), params: {} }
         set({ ...previous, history: history.slice(0, -1) })
+        document.querySelector('.app-root')?.scrollTo(0, 0)
       },
       switchTab: (screen) => {
         set({ screen, params: {}, history: [] })
-        window.scrollTo(0, 0)
+        document.querySelector('.app-root')?.scrollTo(0, 0)
       },
       goHome: () => set({ screen: home(), params: {}, history: [] }),
 
@@ -79,8 +89,13 @@ export const useAppStore = create(
       partialize: ({ schedule, toursSeen, mode }) => ({ schedule, toursSeen, mode }),
       onRehydrateStorage: () => (state) => {
         if (!state) return
-        const requested = new URLSearchParams(window.location.search).get('screen')
-        const { screen, params } = requested ? resolveScreen(requested) : { screen: home(), params: {} }
+        const qs = new URLSearchParams(window.location.search)
+        const requested = qs.get('screen')
+        const deepParams = {}
+        if (qs.get('id')) deepParams.id = qs.get('id')
+        const { screen, params } = requested
+          ? resolveScreen(requested, deepParams)
+          : { screen: home(), params: {} }
         state.screen = screen
         state.params = params
       },
