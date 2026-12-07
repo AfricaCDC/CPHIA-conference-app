@@ -1,7 +1,6 @@
 import Card from '../../components/ui/Card'
 import { useState } from 'react'
 import ParkingPassCard from '../../components/ParkingPassCard'
-import PermissionCoachBanner from '../../components/PermissionCoachBanner'
 import { LoadState } from '../../components/ui/LoadState'
 import { api } from '../../lib/api'
 import {
@@ -9,7 +8,6 @@ import {
   lookupScan,
   rememberScan,
 } from '../../lib/staffOffline'
-import CameraErrorNotice from '../../components/CameraErrorNotice'
 import { useBarcodeScanner } from '../../lib/useBarcodeScanner'
 import { useEventSlug } from '../../lib/useParticipant'
 import { useRemote } from '../../lib/useRemote'
@@ -137,25 +135,14 @@ function ParkingTools({ base, onDone }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <PermissionCoachBanner active={scanner.isRequestingPermission} />
       <Card className="card flex flex-col gap-2">
         <span className="t">Scan a pass</span>
         <span className="s">Point at the parking pass QR, or type the code, to confirm the lot.</span>
-        <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-ink">
-          <video
-            ref={scanner.videoRef}
-            className={`absolute inset-0 size-full object-cover ${scanner.isScanning ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-            muted
-            playsInline
-            autoPlay
-          />
-        </div>
+        <video ref={scanner.videoRef} className={`aspect-square w-full rounded-xl bg-ink object-cover ${scanner.isScanning ? '' : 'hidden'}`} muted playsInline />
         {scanner.isSupported && (
-          <button type="button" className="btn y sm" disabled={scanner.isRequestingPermission} onClick={scanner.isScanning ? scanner.stop : scanner.start}>
-            {scanner.isScanning ? 'Stop camera' : scanner.isRequestingPermission ? 'Waiting for Allow…' : 'Scan QR'}
-          </button>
+          <button type="button" className="btn y sm" onClick={scanner.isScanning ? scanner.stop : scanner.start}>{scanner.isScanning ? 'Stop camera' : 'Scan QR'}</button>
         )}
-        <CameraErrorNotice scanner={scanner} />
+        {scanner.error && <span className="text-sm font-bold text-maroon">{scanner.error}</span>}
         <div className="flex items-center gap-2">
           <input aria-label="Pass code" placeholder="Pass code" value={code} onChange={(e) => setCode(e.target.value)} className="font-mono" />
           <button type="button" className="btn sm" disabled={!code.trim()} onClick={() => check(code.trim())}>Check</button>
