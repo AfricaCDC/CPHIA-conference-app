@@ -8,7 +8,6 @@ import { openProtectedFile } from '../../lib/files'
 import { useRegistration } from '../../lib/useParticipant'
 import { useRemote } from '../../lib/useRemote'
 import { useAppStore } from '../../store/appStore'
-import EthiopiaVisaCard from './EthiopiaVisaCard'
 
 export const EVISA_PORTAL = 'https://www.evisa.gov.et/'
 
@@ -72,8 +71,6 @@ export default function VisaScreen() {
       <ScreenHeader kicker="Travel" title="Visa" back />
       <Body>
         <LoadState loading={regLoading || (loading && !data)} error={error} onRetry={reload}>
-          <EthiopiaVisaCard />
-
           <Card tone={eligible ? 'mint' : 'yellow'}>
             <span className="t">{eligible ? 'Get your eVisa now' : 'Check your visa option'}</span>
             <span className="s">
@@ -109,7 +106,7 @@ export default function VisaScreen() {
               <span className="t">Invitation letter</span>
               <span className="s">{letter.status_label ?? letter.status}{letter.reference_code ? ` · ${letter.reference_code}` : ''}</span>
               {letter.can_download && letter.download_path && (
-                <button type="button" className="btn o sm" onClick={() => openProtectedFile(letter.download_path, { title: 'Invitation letter' }).catch((e) => showToast(e.message, 'info'))}>View invitation letter</button>
+                <button type="button" className="btn o sm" onClick={() => openProtectedFile(letter.download_path).catch((e) => showToast(e.message, 'info'))}>Download invitation letter</button>
               )}
             </Card>
           )}
@@ -137,12 +134,10 @@ export default function VisaScreen() {
             </Card>
           )}
 
-          <Card tone="yellow">
+          <Card>
             <span className="t">Need help with your visa?</span>
-            <span className="s">Message the protocol team about the note verbale, embassy, eVisa portal or arrival. This is separate from Travel &amp; Finance.</span>
-            <button type="button" className="btn m" onClick={() => navigateTo('messages', { tab: 'desks', desk: 'protocol' })}>
-              Message protocol
-            </button>
+            <span className="s">Tell the desk what is blocking you: the note verbale, the embassy, the eVisa portal or a visa on arrival.</span>
+            <button type="button" className="btn m" onClick={() => navigateTo('messages', { tab: 'desks' })}>Message the desk</button>
           </Card>
         </LoadState>
       </Body>
