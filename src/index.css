@@ -14,10 +14,15 @@
   }
   html {
     -webkit-tap-highlight-color: transparent;
+    height: 100%;
   }
   body {
     @apply bg-cream text-ink font-sans antialiased;
     overscroll-behavior-y: none;
+  }
+  /* Ionic structure.css fixes body; keep our scroll on .app-root, not the window. */
+  #root {
+    height: 100%;
   }
   :focus-visible {
     @apply outline outline-[3px] outline-offset-2 outline-sun;
@@ -77,21 +82,41 @@
   .chip[aria-pressed='true'] { @apply bg-sun text-ink; }
   .chips.light .chip { @apply bg-mint-soft text-ink; }
   .chips.light .chip[aria-pressed='true'] { @apply bg-sun; }
+  .chips-lg { @apply gap-2.5; }
+  .chip-lg { @apply inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-[14px] font-extrabold; }
+  .chip-icon { @apply shrink-0; }
 
   .card { @apply flex flex-col gap-2 rounded-[14px] border border-line bg-white p-3.5 text-ink; }
   .card.yellow { @apply border-sun bg-sun; }
   .card.mint { @apply border-mint-soft bg-mint-soft; }
   .card.ink { @apply border-ink bg-ink text-cream; }
   .card.teal { @apply border-teal bg-teal; }
+  /* A gateway into another mode of the app (staff desk, delegate app): the primary button's teal. */
+  .card.gate { @apply border-tertiary bg-tertiary text-white; }
   .card.row { @apply flex-row items-center gap-3; }
 
   .t { @apply text-sm font-extrabold leading-[1.2]; }
   .s { @apply text-xs leading-[1.35] text-muted; }
-  .ink .s, .teal .s, .yellow .s { @apply text-inherit opacity-85; }
+  .ink .s, .teal .s, .yellow .s, .gate .s { @apply text-inherit opacity-85; }
   .h3 { @apply mt-1 text-[15px] font-extrabold; }
   .lab { @apply text-[11px] font-bold uppercase tracking-[1px] text-muted; }
   .foot { @apply text-center text-[11px] text-muted; }
   .empty { @apply py-5 text-center text-[13px] text-muted; }
+
+  .tt-chat { @apply flex flex-col gap-2; }
+  .tt-chat-bubble {
+    @apply max-w-[92%] rounded-[14px] border px-3.5 py-2.5 break-words;
+  }
+  .tt-chat-bubble--agent {
+    @apply self-end border-teal/40 bg-teal/15;
+    border-bottom-right-radius: 4px;
+  }
+  .tt-chat-bubble--traveller {
+    @apply self-start border-sun/50 bg-sun/20;
+    border-bottom-left-radius: 4px;
+  }
+  .tt-chat-bubble__meta { @apply mb-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted; }
+  .tt-chat-bubble__body { @apply text-sm leading-relaxed text-ink; }
 
   .btn {
     @apply flex h-[46px] cursor-pointer items-center justify-center gap-2 rounded-xl border-0 bg-ink px-4 text-sm font-extrabold text-cream disabled:cursor-default disabled:opacity-50;
@@ -133,29 +158,86 @@
   to { opacity: 1; transform: none; }
 }
 
-/* The app is a phone screen. On a phone it fills the screen; on a computer it sits in a phone-sized frame. */
+/* Phones and tablets fill the viewport. Desktop browsers get a phone preview chrome (below). */
 @layer components {
   .phone-frame {
     position: relative;
     display: flex;
     flex-direction: column;
     width: 100%;
+    max-width: 100%;
     /* 100vh is the fallback for WebViews without dvh; without it the frame shrinks to its content
        and the fixed tab bar lands mid-screen. Do not add a transform here: it would anchor fixed children to the frame. */
     height: 100vh;
     height: 100dvh;
+    min-height: 0;
     overflow: hidden;
-    background: var(--c-surface);
+    background: rgb(var(--c-surface));
   }
-  .app-root {
+  /* Fills the phone frame: scrollable content above, tab bar below (not overlaid). */
+  .app-shell {
     display: flex;
     flex: 1;
     flex-direction: column;
     height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-root {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-x: hidden;
     overflow-y: auto;
-    overscroll-behavior-y: none;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
     background: rgb(var(--c-surface));
-    touch-action: pan-y;
+    /* Allow pinch-zoom on tablets while keeping vertical scroll. */
+    touch-action: pan-y pinch-zoom;
+  }
+  /* Size screens to their content so long lists (Connect, Messages) extend .app-root and scroll. */
+  .app-root > .screen-enter,
+  .app-root .screen-enter {
+    flex: 0 0 auto;
+    width: 100%;
+    /* Modest end padding — the tab bar sits outside this scroller, so it no longer covers content. */
+    padding-bottom: 24px;
+    box-sizing: border-box;
+  }
+
+  /* Protected documents (PDF / image) open inside the phone frame instead of a new tab. */
+  .document-viewer {
+    position: absolute;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    background: rgb(var(--c-ink));
+  }
+  .document-viewer__bar {
+    @apply flex shrink-0 items-center gap-2.5 bg-ink px-[18px] pb-3 pt-[calc(env(safe-area-inset-top)+12px)] text-cream;
+  }
+  .document-viewer__body {
+    flex: 1;
+    min-height: 0;
+    background: #111;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+  }
+  .document-viewer__frame {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #fff;
+  }
+  .document-viewer__image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #111;
   }
 
   /* Pull-to-refresh: soft pill under the status bar, brand teal arc that fills then spins. */
@@ -239,7 +321,11 @@
   to { transform: rotate(270deg); }
 }
 
-@media (min-width: 640px) {
+/*
+ * Phone bezel preview is for mouse-driven desktop browsers only.
+ * Tablets (including landscape) stay full-bleed so the app uses the whole screen.
+ */
+@media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
   html,
   body {
     height: 100%;
@@ -264,6 +350,29 @@
     border-radius: 48px;
     border: 12px solid #05110e;
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), inset 0 0 0 2px #1b2e28;
+  }
+}
+
+/* Touch / coarse-pointer devices always fill the screen (wins over desktop chrome). */
+@media (hover: none), (pointer: coarse) {
+  body {
+    display: block;
+    min-height: 100dvh;
+    background: rgb(var(--c-surface));
+  }
+  #root {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .phone-frame {
+    width: 100%;
+    max-width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
   }
 }
 
@@ -450,6 +559,11 @@ html[data-style='material'] .card.ink {
   background: rgb(var(--c-ink));
   color: rgb(var(--c-surface));
 }
+html[data-style='material'] .card.gate {
+  background: rgb(var(--c-tertiary));
+  border-color: rgb(var(--c-tertiary));
+  color: #fff;
+}
 html[data-style='material'] .card.teal {
   background: rgb(var(--c-primary) / 0.35);
 }
@@ -485,6 +599,11 @@ html[data-style='ios'] .hdr-input::placeholder {
 html[data-style='ios'] .card.ink {
   background: rgb(var(--c-ink));
   color: rgb(var(--c-surface));
+}
+html[data-style='ios'] .card.gate {
+  background: rgb(var(--c-tertiary));
+  border-color: rgb(var(--c-tertiary));
+  color: #fff;
 }
 html[data-style='ios'] .card.teal {
   background: rgb(var(--c-primary) / 0.3);
@@ -526,13 +645,16 @@ html[data-style='ios'] .card.mint {
   }
 }
 
-/* Ionic tab bar as the app's bottom navigation: white, with the safe area kept clear. */
+/* Ionic tab bar pinned under the scroll area (sibling of .app-root inside .app-shell). */
 ion-tab-bar.app-tabbar {
   --background: #fff;
   --border: 1px solid rgb(var(--c-line, 220 220 220));
+  position: relative;
+  z-index: 20;
+  flex: 0 0 auto;
   box-sizing: border-box;
-  height: calc(74px + env(safe-area-inset-bottom));
-  padding: 8px 0 env(safe-area-inset-bottom);
+  height: calc(74px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 0 env(safe-area-inset-bottom, 0px);
   align-items: stretch;
   justify-content: space-around;
 }
@@ -554,12 +676,13 @@ ion-toast.app-toast {
   font-size: 13px;
 }
 
-/* Ionic's app shell is a fixed full-screen box; the screens scroll the page itself (sticky headers, infinite lists). */
+/* Ionic's app shell is a fixed full-screen box; the screens scroll inside .app-root (sticky headers, infinite lists). */
 ion-app {
   position: relative;
   display: block;
-  min-height: 100dvh;
-  overflow: visible;
+  height: 100%;
+  min-height: 100%;
+  overflow: hidden;
 }
 
 /* Ionic buttons keep the .btn look: the host sets the colours, the inner button stays transparent. */
@@ -591,12 +714,30 @@ ion-button.app-btn::part(native) {
 }
 
 /* The speaker sheet: white, rounded top corners, like the rest of the app. */
+.photo-refresh {
+  @apply pointer-events-none fixed inset-x-4 z-30 flex flex-col gap-1.5 rounded-xl border border-line bg-white/95 px-3 py-2 shadow-md;
+  bottom: calc(env(safe-area-inset-bottom) + 76px);
+}
+.photo-refresh-track {
+  @apply h-2 overflow-hidden rounded-full bg-mint-soft;
+}
+.photo-refresh-bar {
+  @apply block h-full rounded-full bg-teal transition-[width] duration-200;
+}
+
 ion-modal.speaker-sheet {
   --background: #fff;
   --border-radius: 24px 24px 0 0;
 }
 
 /* Header search: the same solid pill as before, now Ionic's search bar. */
+/* Keep the search form full-width so the Android keyboard Search key can submit. */
+form.app-search-form {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+
 ion-searchbar.app-search {
   --background: rgb(var(--c-surface));
   --color: rgb(var(--c-ink));
@@ -610,11 +751,15 @@ ion-searchbar.app-search {
   font-size: 16px;
 }
 
-/* Ionic's header and toolbar draw nothing themselves: the .hdr band keeps the colour and the safe-area padding. */
+/* Ionic's header and toolbar draw nothing themselves: the .hdr band keeps the colour and the safe-area padding.
+   Force sticky inside .app-root so the header stays pinned while content scrolls (and on reload). */
 ion-header.hdr-host {
   --background: transparent;
   background: transparent;
   box-shadow: none;
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
 ion-toolbar.hdr-toolbar {
   --background: transparent;
@@ -642,6 +787,12 @@ ion-chip.chip {
   line-height: 1.2;
   --padding-start: 0;
   --padding-end: 0;
+}
+ion-chip.chip.chip-lg {
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 800;
+  min-height: 48px;
 }
 
 /* Ionic list rows keep the .li look: the host sets the layout, the inner row keeps no padding of its own. */
