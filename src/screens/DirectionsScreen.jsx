@@ -1,38 +1,13 @@
 import Card from '../components/ui/Card'
 import { MapPin } from 'lucide-react'
 import ScreenHeader, { Body } from '../components/ui/ScreenHeader'
-import { useBrandStore } from '../store/brandStore'
 
 const HALF_SPAN_DEG = 0.003
 
-/** OpenStreetMap embed (fallback when Platform Settings is set to OSM). */
-export function osmEmbedUrl(latitude, longitude) {
+/** OpenStreetMap embed centred on the point, with a marker. Shown inside the app, no new tab. */
+export function mapEmbedUrl(latitude, longitude) {
   const bbox = [longitude - HALF_SPAN_DEG, latitude - HALF_SPAN_DEG, longitude + HALF_SPAN_DEG, latitude + HALF_SPAN_DEG].join(',')
   return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${latitude},${longitude}`
-}
-
-/**
- * In-app map embed. Defaults to Google Maps (Platform Settings); OSM / Bing when configured.
- * @param {number} latitude
- * @param {number} longitude
- * @param {{ provider?: string, googleKey?: string|null }} [options]
- */
-export function mapEmbedUrl(latitude, longitude, { provider = 'google', googleKey = null } = {}) {
-  const lat = Number(latitude)
-  const lng = Number(longitude)
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return osmEmbedUrl(0, 0)
-
-  if (provider === 'osm') return osmEmbedUrl(lat, lng)
-
-  if (provider === 'bing') {
-    return `https://www.bing.com/maps/embed?h=320&w=600&cp=${lat}~${lng}&lvl=16`
-  }
-
-  // Google (default): Embed API when a key is present, otherwise the classic embed.
-  if (googleKey) {
-    return `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(googleKey)}&q=${lat}%2C${lng}&zoom=16`
-  }
-  return `https://www.google.com/maps?q=${lat}%2C${lng}&z=16&output=embed`
 }
 
 /**
@@ -40,14 +15,7 @@ export function mapEmbedUrl(latitude, longitude, { provider = 'google', googleKe
  * params: { title, kicker, latitude, longitude, notes, floorPlanUrl }
  */
 export default function DirectionsScreen({ params }) {
-  const maps = useBrandStore((state) => state.maps)
   const hasPoint = params.latitude != null && params.longitude != null
-  const embedSrc = hasPoint
-    ? mapEmbedUrl(params.latitude, params.longitude, {
-        provider: maps?.provider || 'google',
-        googleKey: maps?.googleKey || null,
-      })
-    : null
 
   return (
     <>
@@ -57,11 +25,10 @@ export default function DirectionsScreen({ params }) {
           <div className="overflow-hidden rounded-[14px] border border-line bg-white">
             <iframe
               title={`Map of ${params.title ?? 'location'}`}
-              src={embedSrc}
+              src={mapEmbedUrl(params.latitude, params.longitude)}
               className="h-[320px] w-full border-0"
               loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              allow="geolocation; fullscreen"
+              referrerPolicy="no-referrer"
             />
           </div>
         ) : (
