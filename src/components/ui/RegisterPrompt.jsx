@@ -5,11 +5,13 @@ import { api, firstFieldError } from '../../lib/api'
 import { useEventSlug } from '../../lib/useParticipant'
 import { useSessionStore } from '../../store/sessionStore'
 import { useAppStore } from '../../store/appStore'
+import { useBrandStore } from '../../store/brandStore'
 
 /** Shown in place of a delegate's own details when the account has no conference registration yet. */
 export default function RegisterPrompt({ what, onLinked }) {
   const registrationUrl = useSessionStore((state) => state.registrationUrl)
   const capabilities = useSessionStore((state) => state.capabilities)
+  const closed = useBrandStore((state) => state.closed)
   const slug = useEventSlug()
   const showToast = useAppStore((state) => state.showToast)
   const isStaff = Boolean(capabilities?.staff || capabilities?.scanner || capabilities?.people_approved)
@@ -78,7 +80,7 @@ export default function RegisterPrompt({ what, onLinked }) {
           ? 'Your staff account has no conference registration on this email yet. Register as a delegate, or link the registration you completed with another email.'
           : 'Your account has no conference registration yet. Register as a delegate to get your badge, programme and travel.'}
       </span>
-      {registrationUrl && (
+      {registrationUrl && !closed && (
         <a href={registrationUrl} className="font-bold text-teal-dark underline">
           Register for the conference
         </a>
