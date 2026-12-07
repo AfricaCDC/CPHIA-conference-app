@@ -2,8 +2,6 @@ import { LogIn, Search, Megaphone, UserPlus } from 'lucide-react'
 import SessionCard from '../components/SessionCard'
 import ExploreGrid from '../components/ExploreGrid'
 import InstallBanner from '../components/InstallBanner'
-import OpeningCeremonyCard from '../components/OpeningCeremonyCard'
-import PermissionsPrompt from '../components/PermissionsPrompt'
 import HomeHeader, { HeaderButton } from '../components/HomeHeader'
 import { LoadState } from '../components/ui/LoadState'
 import { listOf } from '../lib/api'
@@ -12,13 +10,11 @@ import { useRemote } from '../lib/useRemote'
 import { useAppStore } from '../store/appStore'
 import { REGISTRATION_URL } from '../data/participant'
 import { useSessionStore } from '../store/sessionStore'
-import { useBrandStore } from '../store/brandStore'
 
 /** Public home: the header, the explore grid (personal sections lock until sign-in), the programme and news. */
 export default function GuestHomeScreen() {
   const navigateTo = useAppStore((state) => state.navigateTo)
   const signedIn = useSessionStore((state) => Boolean(state.token))
-  const closed = useBrandStore((state) => state.closed)
   const slug = useEventSlug()
   const { sessions, loading, error, reload } = useProgramme()
   const news = useRemote(`/events/${encodeURIComponent(slug)}/announcements`)
@@ -32,9 +28,8 @@ export default function GuestHomeScreen() {
       <HomeHeader right={<HeaderButton label="Search the conference" onClick={() => navigateTo('search')}><Search size={20} aria-hidden="true" /></HeaderButton>} />
 
       <InstallBanner />
-      <PermissionsPrompt />
 
-      {!signedIn && !closed && (
+      {!signedIn && (
         <section className="lift mx-4 flex items-center gap-3 rounded-2xl bg-white p-3.5">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/25 text-tertiary"><UserPlus size={18} aria-hidden="true" /></span>
           <div className="flex min-w-0 flex-1 flex-col">
@@ -60,8 +55,6 @@ export default function GuestHomeScreen() {
         <h2 className="text-[17px] font-extrabold">Explore</h2>
         <ExploreGrid signedIn={signedIn} />
       </section>
-
-      <OpeningCeremonyCard />
 
       <section className="flex flex-col gap-2 px-4">
         <div className="flex items-center justify-between">
