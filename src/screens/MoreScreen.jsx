@@ -1,8 +1,9 @@
 import Card, { CardButton } from '../components/ui/Card'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, ClipboardList } from 'lucide-react'
 import Avatar from '../components/ui/Avatar'
 import ListRow from '../components/ui/ListRow'
 import PushCard from '../components/PushCard'
+import InstallCard from '../components/InstallCard'
 import ScreenHeader, { Body } from '../components/ui/ScreenHeader'
 import { api } from '../lib/api'
 import { disablePush } from '../lib/push'
@@ -10,6 +11,7 @@ import { useInstallPrompt } from '../lib/useInstallPrompt'
 import { useRegistration } from '../lib/useParticipant'
 import { useRoles } from '../lib/roles'
 import { useAppStore } from '../store/appStore'
+import { attendingCopy } from '../lib/attendingPhase'
 import { useBrandStore } from '../store/brandStore'
 import { useSessionStore } from '../store/sessionStore'
 
@@ -17,7 +19,7 @@ import { useSessionStore } from '../store/sessionStore'
 const SECTIONS = [
   ['journey', 'My journey'], ['badge', 'Badge'], ['travel', 'Ticket'],
   ['visa', 'Visa'], ['accommodation', 'Hotel'], ['transport', 'Transport'],
-  ['schedule', 'My schedule'], ['venues', 'Venue'], ['partners', 'Partners'],
+  ['schedule', 'Pharmacy'], ['venues', 'Venue'], ['partners', 'Partners'],
   ['announcements', 'Announcements'], ['documents', 'Documents'], ['card', 'My card'],
   ['finance', 'Finance'], ['messages', 'Messages'], ['speakers', 'Speakers'],
 ]
@@ -43,17 +45,51 @@ function SettingRow({ title, subtitle, onClick }) {
   )
 }
 
+function appShareUrl() {
+  if (typeof window === 'undefined') return 'https://cphia.africacdc.org/app/'
+  const origin = window.location.origin
+  // Keep /app/ even when opened as /app or /app/?screen=…
+  return `${origin}/app/`
+}
+
 export default function MoreScreen() {
   const navigateTo = useAppStore((state) => state.navigateTo)
   const switchTab = useAppStore((state) => state.switchTab)
   const setTourOpen = useAppStore((state) => state.setTourOpen)
+  const showToast = useAppStore((state) => state.showToast)
   const styleMode = useBrandStore((state) => state.styleMode)
   const setStyleMode = useBrandStore((state) => state.setStyleMode)
+  const startDate = useBrandStore((state) => state.startDate)
+  const endDate = useBrandStore((state) => state.endDate)
+  const attending = attendingCopy(startDate, endDate)
   const user = useSessionStore((state) => state.user)
   const roles = useRoles()
   const { registration } = useRegistration()
   const { canInstall, install } = useInstallPrompt()
   const category = [registration?.category_name, registration?.journey?.title].filter(Boolean).join(' · ')
+
+  async function shareApp() {
+    const url = appShareUrl()
+    const payload = {
+      title: 'CPHIA 2026 app',
+      text: 'Open the CPHIA 2026 conference app for programme, transport, badge and more.',
+      url,
+    }
+    try {
+      if (navigator.share) {
+        await navigator.share(payload)
+        return
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      showToast('App link copied')
+    } catch {
+      showToast(url, 'info')
+    }
+  }
 
   return (
     <>
@@ -70,7 +106,10 @@ export default function MoreScreen() {
         </Card>
 
         {roles.isStaff && (
-          <CardButton className="ink row text-left" onClick={() => { useAppStore.getState().setMode('staff'); switchTab('shome') }}>
+          <CardButton className="gate row text-left" onClick={() => { useAppStore.getState().setMode('staff'); switchTab('shome') }}>
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15">
+              <ClipboardList size={20} aria-hidden="true" />
+            </span>
             <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
               <span className="t">Open the staff desk</span>
               <span className="s">{(roles.desks.filter((desk) => desk.own).length ? roles.desks.filter((desk) => desk.own) : roles.desks).map((desk) => desk.label).join(' · ')}</span>
@@ -81,9 +120,11 @@ export default function MoreScreen() {
 
         <span className="lab">Sections</span>
         <div className="grid grid-cols-3 gap-2">
+          {/* The badge stays reachable here after the conference, even though the home screen shows the wall instead. */}
           {SECTIONS.map(([screen, label]) => (
             <button key={screen} type="button" className="tile" onClick={() => navigateTo(screen)}>{label}</button>
           ))}
+          {registration?.wall?.open && <button type="button" className="tile" onClick={() => navigateTo('wall')}>CPHIA wall</button>}
         </div>
 
         <span className="lab">Appearance</span>
@@ -100,12 +141,16 @@ export default function MoreScreen() {
 
         <span className="lab">Settings</span>
         <Card className="card gap-0">
+          <SettingRow title={attending.title} subtitle={attending.actionSubtitle} onClick={() => navigateTo('attending')} />
           <SettingRow title="Directory visibility" subtitle={registration?.networking_visible === false ? 'Off · other delegates cannot find you' : 'On · name, organisation, job title, interests'} onClick={() => navigateTo('profile')} />
           <SettingRow title="Interests" subtitle={user?.interests?.length ? user.interests.join(' · ') : 'Not set'} onClick={() => navigateTo('profile')} />
+          <SettingRow title="Share the app" subtitle="Send the CPHIA 2026 app link to a colleague" onClick={shareApp} />
           <SettingRow title="Take the quick tour" subtitle="See what each section does" onClick={() => setTourOpen(true)} />
           {canInstall && <SettingRow title="Install the app" subtitle="Add CPHIA 2026 to your home screen" onClick={install} />}
           <SettingRow title="Get help" subtitle="Message the Travel & Finance desks" onClick={() => navigateTo('messages', { tab: 'desks' })} />
         </Card>
+
+        <InstallCard />
 
         <PushCard />
 
