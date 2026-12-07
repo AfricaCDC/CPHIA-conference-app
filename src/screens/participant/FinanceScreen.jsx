@@ -57,7 +57,7 @@ function RegistrationFee({ registration }) {
       </div>
       <span className="s">{status === 'waived' ? 'Your registration fee is covered.' : [amount, registration.payment_method_options?.current_label].filter(Boolean).join(' · ') || 'No fee recorded'}</span>
       {status === 'paid' && (
-        <button type="button" className="btn o sm" onClick={() => openProtectedFile(`/api/participant/registrations/${registration.id}/receipt/pdf`).catch((e) => showToast(e.message, 'info'))}>
+        <button type="button" className="btn o sm" onClick={() => openProtectedFile(`/api/participant/registrations/${registration.id}/receipt/pdf`, { title: 'Payment receipt' }).catch((e) => showToast(e.message, 'info'))}>
           <Download size={16} aria-hidden="true" />Payment receipt
         </button>
       )}
@@ -94,19 +94,87 @@ function InfoRequests({ base, requests, onDone }) {
   ))
 }
 
-function DsaCard({ base, dsa, covered, onDone }) {
+function PayoutChoice({ base, wantsTransfer, canChoose, bankComplete, busy, run, showToast }) {
+  if (wantsTransfer && !canChoose) {
+    return <span className="s">You have opted for bank transfer.</span>
+  }
+  if (!canChoose) return null
+
+  if (wantsTransfer) {
+    return (
+      <Card tone="mint" className="!mt-2">
+        <span className="t">You have opted for bank transfer.</span>
+        <span className="s">Finance will pay this DSA into your bank account.</span>
+        <button
+          type="button"
+          className="btn o sm"
+          disabled={busy === 'payout'}
+          onClick={() => run('payout', () => api(`${base}/dsa/payout-preference`, { method: 'POST', body: { preference: 'collect' } }), 'You will collect this DSA at the assigned bank.')}
+        >
+          {busy === 'payout' ? 'Saving…' : 'Collect at the bank instead'}
+        </button>
+      </Card>
+    )
+  }
+
+  return (
+    <Card className="!mt-2">
+      <span className="t">Receive this DSA by bank transfer</span>
+      <span className="s">Ask finance to pay it into the bank account on this registration, instead of collecting it at the assigned bank.</span>
+      {bankComplete ? (
+        <button
+          type="button"
+          className="btn y sm"
+          disabled={busy === 'payout'}
+          onClick={() => run('payout', () => api(`${base}/dsa/payout-preference`, { method: 'POST', body: { preference: 'bank_transfer' } }), 'Finance has your request to pay this DSA by bank transfer.')}
+        >
+          {busy === 'payout' ? 'Saving…' : 'I want my DSA by bank transfer'}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="btn y sm"
+          onClick={() => {
+            document.getElementById('bank-details')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            showToast('Add your bank account and SWIFT or routing code first.', 'info')
+          }}
+        >
+          Add bank details to request a transfer
+        </button>
+      )}
+    </Card>
+  )
+}
+
+function DsaCard({ base, dsa, covered, bankComplete, onDone }) {
   const showToast = useAppStore((state) => state.showToast)
   const [busy, run] = useAction(onDone)
   const paid = dsa && PAID.includes(dsa.status)
+  const wantsTransfer = dsa?.payout_preference === 'bank_transfer'
+  const sheet = wantsTransfer ? null : dsa?.sheet_notice
+  const sheetPaid = sheet?.payment_status === 'paid'
+  const bankReady = !wantsTransfer && !sheet && (dsa?.bank_collection?.state === 'ready_at_bank' || Boolean(dsa?.payment_batch?.name))
+  const bankPending = !wantsTransfer && !sheet && dsa?.bank_collection?.state === 'pending_send'
+  const statusPill = wantsTransfer && !paid
+    ? 'You have opted for bank transfer.'
+    : wantsTransfer
+      ? (paid ? 'Paid' : (dsa?.status_label || 'You have opted for bank transfer.'))
+      : (sheetPaid ? 'Paid' : (sheet ? `Assigned to ${sheet.bank_name}` : (dsa?.bank_collection?.label || dsa?.status_label)))
+  const canChoose = covered && (dsa ? dsa.can_choose_payout !== false && !PAID.includes(dsa.status) : true)
 
   return (
     <Card>
       <div className="flex items-center justify-between gap-2">
         <span className="t">Daily subsistence allowance</span>
-        {dsa?.status_label && <span className={`pill ${paid ? 't' : 'y'}`}>{dsa.status_label}</span>}
+        {statusPill && (
+          <span className={`pill ${sheetPaid || paid || bankReady ? 't' : bankPending ? 'y' : 'y'}`}>{statusPill}</span>
+        )}
       </div>
       {!dsa ? (
-        <span className="s">{covered ? 'Your DSA appears here once finance has processed your file. Upload your documents below first.' : 'Your registration does not include DSA.'}</span>
+        <>
+          <span className="s">{covered ? 'Your DSA appears here once finance has processed your file. Upload your documents below first.' : 'Your registration does not include DSA.'}</span>
+          <PayoutChoice base={base} wantsTransfer={false} canChoose={canChoose} bankComplete={bankComplete} busy={busy} run={run} showToast={showToast} />
+        </>
       ) : (
         <>
           <dl>
@@ -116,9 +184,66 @@ function DsaCard({ base, dsa, covered, onDone }) {
             {dsa.reference && <InfoRow label="Reference" value={dsa.reference} />}
             {dsa.paid_at && <InfoRow label="Paid" value={formatDateTime(dsa.paid_at)} />}
           </dl>
+          {sheet && (
+            <Card tone={sheetPaid ? 'mint' : 'yellow'} className="!mt-2">
+              <InfoRow label="Assigned bank" value={sheet.bank_name} />
+              <InfoRow label="Serial number" value={sheet.serial_label} />
+              {sheetPaid ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="s">Payment status</span>
+                  <span className="t" style={{ fontSize: '1.35rem', letterSpacing: '0.04em' }}>Paid</span>
+                </div>
+              ) : (
+                <span className="s">
+                  Your DSA is assigned to {sheet.bank_name}. Your serial number is {sheet.serial_label}. This notice is dated {sheet.notice_on}.
+                </span>
+              )}
+            </Card>
+          )}
+          {!wantsTransfer && !sheet && dsa.bank_collection?.state === 'pending_send' && (
+            <Card tone="yellow" className="!mt-2">
+              <span className="t">{dsa.bank_collection.label || 'Pending to be sent to the bank'}</span>
+              <span className="s">
+                {dsa.bank_collection.message
+                  || 'Finance has processed your DSA file. It will appear here with your payment list number once it is sent to the bank.'}
+              </span>
+            </Card>
+          )}
+          {!wantsTransfer && !sheet && (dsa.bank_collection?.state === 'ready_at_bank' || dsa.payment_batch?.name) && (
+            <Card tone="mint" className="!mt-2">
+              <span className="t">{dsa.bank_collection?.label || 'Ready to collect at the bank'}</span>
+              {(dsa.bank_collection?.bank_name || dsa.payment_batch?.bank_name) ? (
+                <InfoRow
+                  label="Assigned bank"
+                  value={dsa.bank_collection?.bank_name || dsa.payment_batch?.bank_name}
+                />
+              ) : null}
+              {(dsa.bank_collection?.serial_number != null || dsa.payment_batch?.line_number != null) ? (
+                <InfoRow
+                  label="Serial number"
+                  value={`#${dsa.bank_collection?.serial_number ?? dsa.payment_batch?.line_number}`}
+                />
+              ) : null}
+              <span className="s">
+                {dsa.bank_collection?.message || (
+                  dsa.payment_batch?.bank_name
+                    ? <>Go to <strong>{dsa.payment_batch.bank_name}</strong> to collect your money{dsa.payment_batch?.line_number != null ? <> (serial <strong>#{dsa.payment_batch.line_number}</strong>)</> : null}.</>
+                    : 'Go to the assigned bank to collect your money.'
+                )}
+              </span>
+              <span className="s">
+                For further issues, email{' '}
+                <a className="underline" href={`mailto:${dsa.bank_collection?.support_email || 'finance-registry@africacdc.org'}`}>
+                  {dsa.bank_collection?.support_email || 'finance-registry@africacdc.org'}
+                </a>
+                .
+              </span>
+            </Card>
+          )}
           {dsa.notes && <span className="s whitespace-pre-line">{dsa.notes}</span>}
+          <PayoutChoice base={base} wantsTransfer={wantsTransfer} canChoose={canChoose} bankComplete={bankComplete} busy={busy} run={run} showToast={showToast} />
           {paid && dsa.has_proof && (
-            <button type="button" className="btn o sm" onClick={() => openProtectedFile(`${base}/dsa/proof`).catch((e) => showToast(e.message, 'info'))}>
+            <button type="button" className="btn o sm" onClick={() => openProtectedFile(`${base}/dsa/proof`, { title: 'DSA proof' }).catch((e) => showToast(e.message, 'info'))}>
               <Download size={16} aria-hidden="true" />Proof of payment
             </button>
           )}
@@ -143,13 +268,22 @@ function DsaDocuments({ base, docs, onDone }) {
   const [target, setTarget] = useState(null)
   const [extra, setExtra] = useState({ category: 'visa', label: '', amount: '' })
   const [extraFile, setExtraFile] = useState(null)
+  const uploadsLocked = Boolean(docs.uploads_locked || docs.can_upload_documents === false)
+  const canAddExtras = !uploadsLocked && docs.can_add_extra_costs !== false
+  const lockReason = docs.uploads_locked_reason || 'These documents cannot be uploaded right now.'
+  const showTicket = Boolean(docs.can_upload_ticket || (!uploadsLocked && docs.requires_ticket))
   const files = [
     ['travel-claim', docs.has_claim, 'Travel claim', docs.claim_name],
     ['boarding-pass', docs.has_boarding_pass, 'Boarding pass', docs.boarding_pass_name],
-    ...(docs.requires_ticket ? [['ticket', docs.has_ticket, 'Ticket', docs.ticket_name]] : []),
+    // Ticket is separate from boarding pass; fully sponsored may upload when Travel has not issued one.
+    ...(showTicket ? [['ticket', docs.has_ticket, 'Ticket', docs.ticket_name]] : []),
   ]
 
   function pick(kind) {
+    if (uploadsLocked) {
+      showToast(lockReason, 'info')
+      return
+    }
     setTarget(kind)
     fileInput.current?.click()
   }
@@ -165,6 +299,7 @@ function DsaDocuments({ base, docs, onDone }) {
 
   async function addExtra(event) {
     event.preventDefault()
+    if (!canAddExtras) return showToast(lockReason, 'info')
     if (!extraFile) return showToast('Attach the receipt first', 'info')
     const body = new FormData()
     body.append('category', extra.category)
@@ -183,15 +318,28 @@ function DsaDocuments({ base, docs, onDone }) {
       <h2 className="h3">DSA documents</h2>
       <p className="s">Upload after you arrive. Finance checks them, then pays your DSA to your bank account.</p>
       {docs.info_request_note && <Card tone="yellow"><span className="t">Finance asked for more</span><span className="s">{docs.info_request_note}</span></Card>}
-      <button type="button" className="btn o sm" onClick={() => openProtectedFile(`${base}/dsa/travel-claim-form`).catch((e) => showToast(e.message, 'info'))}>
+      {uploadsLocked && (
+        <Card tone="yellow">
+          <span className="t">Uploads locked</span>
+          <span className="s">{lockReason}</span>
+        </Card>
+      )}
+      <button type="button" className="btn o sm" onClick={() => openProtectedFile(`${base}/dsa/travel-claim-form`, { title: 'Travel claim form' }).catch((e) => showToast(e.message, 'info'))}>
         <Download size={16} aria-hidden="true" />Download the travel claim form
       </button>
       <div className={`grid gap-2 ${files.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {files.map(([kind, done, label, name]) => (
-          <button key={kind} type="button" className={`tile ${done ? 'border-teal' : 'border-dashed border-maroon'}`} disabled={busy === kind} onClick={() => pick(kind)} title={name ?? undefined}>
+          <button
+            key={kind}
+            type="button"
+            className={`tile ${done ? 'border-teal' : 'border-dashed border-maroon'}`}
+            disabled={uploadsLocked || busy === kind}
+            onClick={() => pick(kind)}
+            title={name ?? undefined}
+          >
             <span className={`dot ${done ? 'ok' : 'warn'} size-7`}>{done ? '✓' : '+'}</span>
             {busy === kind ? 'Uploading…' : label}
-            {done && <span className="text-[10px] font-semibold text-muted">Replace</span>}
+            {done && !uploadsLocked && <span className="text-[10px] font-semibold text-muted">Replace</span>}
           </button>
         ))}
       </div>
@@ -207,26 +355,30 @@ function DsaDocuments({ base, docs, onDone }) {
               <span className="s">{[item.category_label, item.amount ? money(item.amount) : null, item.evidence_name].filter(Boolean).join(' · ')}</span>
             </span>
             {item.has_evidence && (
-              <button type="button" className="text-maroon" aria-label={`Open receipt for ${item.label}`} onClick={() => openProtectedFile(`${base}/dsa/extras/${item.id}`).catch((e) => showToast(e.message, 'info'))}>
+              <button type="button" className="text-maroon" aria-label={`Open receipt for ${item.label}`} onClick={() => openProtectedFile(`${base}/dsa/extras/${item.id}`, { title: item.label || 'Extra cost receipt' }).catch((e) => showToast(e.message, 'info'))}>
                 <Download size={16} />
               </button>
             )}
           </ListRow>
         ))}
-        <form onSubmit={addExtra} className="flex flex-col gap-2">
-          <div className="grid grid-cols-2 gap-2">
-            <select aria-label="Type of cost" value={extra.category} onChange={(e) => setExtra({ ...extra, category: e.target.value })}>
-              {EXTRA_CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <input aria-label="Amount" type="number" min="0" step="0.01" inputMode="decimal" placeholder="Amount" value={extra.amount} onChange={(e) => setExtra({ ...extra, amount: e.target.value })} />
-          </div>
-          <input aria-label="What it was for" required maxLength={160} placeholder="What it was for, e.g. Visa on arrival" value={extra.label} onChange={(e) => setExtra({ ...extra, label: e.target.value })} />
-          <label className="btn o sm cursor-pointer">
-            <Upload size={16} aria-hidden="true" />{extraFile ? extraFile.name : 'Attach the receipt'}
-            <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => setExtraFile(e.target.files?.[0] ?? null)} />
-          </label>
-          <button type="submit" className="btn sm" disabled={busy === 'extra' || !extra.label.trim()}>{busy === 'extra' ? 'Adding…' : 'Add extra cost'}</button>
-        </form>
+        {canAddExtras ? (
+          <form onSubmit={addExtra} className="flex flex-col gap-2">
+            <div className="grid grid-cols-2 gap-2">
+              <select aria-label="Type of cost" value={extra.category} onChange={(e) => setExtra({ ...extra, category: e.target.value })}>
+                {EXTRA_CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              <input aria-label="Amount" type="number" min="0" step="0.01" inputMode="decimal" placeholder="Amount" value={extra.amount} onChange={(e) => setExtra({ ...extra, amount: e.target.value })} />
+            </div>
+            <input aria-label="What it was for" required maxLength={160} placeholder="What it was for, e.g. Visa on arrival" value={extra.label} onChange={(e) => setExtra({ ...extra, label: e.target.value })} />
+            <label className="btn o sm cursor-pointer">
+              <Upload size={16} aria-hidden="true" />{extraFile ? extraFile.name : 'Attach the receipt'}
+              <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => setExtraFile(e.target.files?.[0] ?? null)} />
+            </label>
+            <button type="submit" className="btn sm" disabled={busy === 'extra' || !extra.label.trim()}>{busy === 'extra' ? 'Adding…' : 'Add extra cost'}</button>
+          </form>
+        ) : (
+          <span className="s">{lockReason}</span>
+        )}
       </Card>
     </>
   )
@@ -322,6 +474,75 @@ function DsaQuery({ base, canQuery, opensAt, onDone }) {
   )
 }
 
+/** Complaint or extra amount after DSA is with the bank or paid. Does not change the original payment. */
+function DsaClaims({ base, claims, onDone }) {
+  const showToast = useAppStore((state) => state.showToast)
+  const [kind, setKind] = useState('complaint')
+  const [body, setBody] = useState('')
+  const [amount, setAmount] = useState('')
+  const [files, setFiles] = useState([])
+  const [busy, setBusy] = useState(false)
+  const items = claims?.items ?? []
+  const canSubmit = Boolean(claims?.can_submit)
+  if (!canSubmit && items.length === 0) return null
+
+  async function send(event) {
+    event.preventDefault()
+    const form = new FormData()
+    form.append('kind', kind)
+    form.append('body', body)
+    if (kind === 'additional_claim') form.append('amount', amount)
+    files.slice(0, 5).forEach((file) => form.append('documents[]', file))
+    setBusy(true)
+    try {
+      await api(`${base}/dsa/claims`, { method: 'POST', body: form })
+      setBody('')
+      setAmount('')
+      setFiles([])
+      showToast('Sent to finance. The amount already paid is unchanged.')
+      onDone()
+    } catch (err) {
+      showToast(firstFieldError(err, 'documents') || firstFieldError(err, 'amount') || firstFieldError(err, 'body') || err.message, 'info')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <span className="t">Complaint or additional claim</span>
+      <span className="s">Use this after DSA is with the bank or has been paid. Attach a receipt, ticket, or boarding pass. This does not change what was already paid.</span>
+      {items.map((item) => (
+        <div key={item.id} className="rounded-md border p-3">
+          <span className="t">{item.kind_label} · {item.status_label}{item.amount != null ? ` · USD ${Number(item.amount).toFixed(2)}` : ''}</span>
+          <span className="s">{item.body}</span>
+          {item.payable_amount != null && <span className="s">To pay: USD {Number(item.payable_amount).toFixed(2)}{item.paid ? ' · paid' : ''}</span>}
+          {(item.documents ?? []).map((document) => (
+            <button key={document.id} type="button" className="btn o sm" onClick={() => openProtectedFile(`${base}/dsa/claims/${item.id}/documents/${document.id}`, { title: document.name || 'Document' }).catch((e) => showToast(e.message, 'info'))}>
+              <Download size={16} aria-hidden="true" />{document.name || 'Document'}
+            </button>
+          ))}
+          {item.review_note && <span className="s">Finance: {item.review_note}</span>}
+        </div>
+      ))}
+      {canSubmit && (
+        <form onSubmit={send}>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className={kind === 'complaint' ? 'btn sm' : 'btn o sm'} onClick={() => setKind('complaint')}>Complaint</button>
+            <button type="button" className={kind === 'additional_claim' ? 'btn sm' : 'btn o sm'} onClick={() => setKind('additional_claim')}>Additional claim</button>
+          </div>
+          <textarea rows={3} maxLength={4000} required aria-label="What happened" value={body} onChange={(e) => setBody(e.target.value)} placeholder={kind === 'additional_claim' ? 'What extra cost are you asking finance to pay?' : 'What is wrong with the amount you received?'} />
+          {kind === 'additional_claim' && (
+            <input type="number" required min="0.01" max="100000" step="0.01" aria-label="Amount in US dollars" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount in USD" />
+          )}
+          <input type="file" required accept="image/*,application/pdf" multiple aria-label="Supporting documents" onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} />
+          <button type="submit" className="btn sm" disabled={busy || !body.trim() || files.length === 0}>{busy ? 'Sending…' : 'Send to finance'}</button>
+        </form>
+      )}
+    </Card>
+  )
+}
+
 /** Finance, as on the participant portal: fee, DSA, documents, extra costs, bank details, queries and the desk chat. */
 export default function FinanceScreen() {
   const { registration, loading, error, reload } = useRegistration()
@@ -343,8 +564,9 @@ export default function FinanceScreen() {
           {file && (
             <>
               <InfoRequests base={base} requests={file.info_requests ?? []} onDone={refresh} />
-              <DsaCard base={base} dsa={file.dsa} covered={file.dsa_covered} onDone={refresh} />
+              <DsaCard base={base} dsa={file.dsa} covered={file.dsa_covered} bankComplete={Boolean(file.bank_details?.complete)} onDone={refresh} />
               {file.dsa_covered && file.dsa_documents && <DsaDocuments base={base} docs={file.dsa_documents} onDone={refresh} />}
+              <DsaClaims base={base} claims={file.dsa_claims} onDone={refresh} />
               {showBank && <BankDetails base={base} bank={file.bank_details} required={file.bank_details_required} onDone={refresh} />}
               <DsaQuery base={base} canQuery={file.can_query_dsa} opensAt={file.dsa_query_opens_at} onDone={refresh} />
             </>
