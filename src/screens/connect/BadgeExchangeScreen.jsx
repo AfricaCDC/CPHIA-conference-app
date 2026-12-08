@@ -4,10 +4,8 @@ import { useState } from 'react'
 import { ScanLine } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import Avatar from '../../components/ui/Avatar'
-import PermissionCoachBanner from '../../components/PermissionCoachBanner'
 import ScreenHeader, { Body } from '../../components/ui/ScreenHeader'
 import { api, listOf } from '../../lib/api'
-import CameraErrorNotice from '../../components/CameraErrorNotice'
 import { useBarcodeScanner } from '../../lib/useBarcodeScanner'
 import { useEventSlug, useRegistration } from '../../lib/useParticipant'
 import { useRemote } from '../../lib/useRemote'
@@ -74,7 +72,6 @@ export default function BadgeExchangeScreen() {
 
   return (
     <>
-      <PermissionCoachBanner active={scanner.isRequestingPermission} />
       <ScreenHeader kicker="Digital business card" title="My card" back />
       <Body>
         <div className="flex flex-col gap-1.5 rounded-2xl bg-ink p-4 text-cream">
@@ -100,16 +97,8 @@ export default function BadgeExchangeScreen() {
           )}
           <button type="button" className="btn o" disabled={!registration?.public_id} onClick={share}>Share my card</button>
         </div>
-        <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-ink">
-          <video
-            ref={scanner.videoRef}
-            className={`absolute inset-0 size-full object-cover ${scanner.isScanning ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-            muted
-            playsInline
-            autoPlay
-          />
-        </div>
-        <CameraErrorNotice scanner={scanner} />
+        <video ref={scanner.videoRef} className={`aspect-square w-full rounded-xl bg-ink object-cover ${scanner.isScanning ? '' : 'hidden'}`} muted playsInline />
+        {scanner.error && <p className="text-sm font-bold text-maroon">{scanner.error}</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (manual.trim()) save(manual) }} className="flex gap-2">
           <label htmlFor="exchange-id" className="sr-only">Delegate ID</label>
           <input id="exchange-id" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Or enter their delegate ID" className="min-w-0 flex-1" />
