@@ -7,12 +7,19 @@
     "dev": "vite",
     "build": "vite build",
     "build:native": "CAPACITOR_BUILD=1 VITE_API_BASE_URL=${VITE_API_BASE_URL:-https://admincphia.africacdc.org/api/mobile/v1} VITE_MOBILE_APP_API_KEY=${VITE_MOBILE_APP_API_KEY:?Set VITE_MOBILE_APP_API_KEY to match Laravel MOBILE_APP_API_KEY} vite build",
-    "android": "npm run build:native && cap sync android",
+    "icons:native": "python3 ./scripts/generate-native-icons.py",
+    "android": "npm run icons:native && npm run build:native && cap sync android",
+    "ios": "npm run icons:native && npm run build:native && cap sync ios",
+    "android:production": "bash ./scripts/build-android-production.sh debug",
+    "android:production:release": "bash ./scripts/build-android-production.sh release",
     "preview": "vite preview",
-    "lint": "eslint src --ext .js,.jsx"
+    "lint": "eslint src --ext .js,.jsx",
+    "eas-build-post-install": "npm run build:native && cap sync android",
+    "eas-build-pre-install": "bash scripts/eas-pre-install.sh"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
+    "@capacitor/camera": "^8.2.6",
     "@capacitor/core": "^8.6.0",
     "@capacitor/ios": "^8.6.0",
     "@ionic/react": "^9.0.10",
